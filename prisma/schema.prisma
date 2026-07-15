@@ -1,0 +1,96 @@
+// Prisma schema for the customer server hosting panel.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELED
+  EXPIRED
+}
+
+enum ServerStatus {
+  PROVISIONING
+  RUNNING
+  STOPPED
+  ERROR
+  DELETED
+}
+
+model User {
+  id          String   @id @default(cuid())
+  firebaseUid String   @unique
+  email       String   @unique
+  name        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orders  Order[]
+  servers Server[]
+}
+
+model Plan {
+  id            String  @id @default(cuid())
+  slug          String  @unique
+  name          String
+  description   String
+  cpuCores      Int
+  ramMb         Int
+  diskGb        Int
+  priceCents    Int
+  currency      String  @default("EUR")
+  proxmoxNodeId String
+  templateVmId  Int
+  active        Boolean @default(true)
+  sortOrder     Int     @default(0)
+
+  orders Order[]
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  userId         String
+  planId         String
+  status         OrderStatus @default(PENDING)
+  mollePaymentId String?     @unique
+  checkoutUrl    String?
+  amountCents    Int
+  currency       String      @default("EUR")
+  hostname       String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan   Plan    @relation(fields: [planId], references: [id])
+  server Server?
+
+  @@index([userId])
+}
+
+model Server {
+  id           String       @id @default(cuid())
+  orderId      String       @unique
+  userId       String
+  hostname     String
+  proxmoxNode  String
+  proxmoxVmId  Int
+  ipAddress    String?
+  status       ServerStatus @default(PROVISIONING)
+  rootPassword String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
